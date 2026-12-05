@@ -1,0 +1,181 @@
+# Recipes of mm-gamedata-recipes (https://github.com/ETF2L/mm-gamedata-recipes)
+# for the "linux" "Offsets" and the numeric "Keys" of tf2-comp-fixes.games.txt,
+# computed from server_srv.so. .github/workflows/gamedata.yml uses them. Every
+# value has two recipes, which must agree: a vtable index is read from two
+# classes' vtables, a member offset from two functions. The keys have no
+# platform sections, so they hold the Windows value too: they are checked on
+# 32-bit Linux (their recipes have only a "linux" table) but never written.
+
+[["CBaseCombatWeapon::Deploy"]]
+library = "server"
+vtable = "CBaseCombatWeapon"
+method = "_ZN17CBaseCombatWeapon6DeployEv"
+
+[["CBaseCombatWeapon::Deploy"]]
+# CTFWeaponBase overrides it.
+library = "server"
+vtable = "CTFWeaponBase"
+method = "_ZN13CTFWeaponBase6DeployEv"
+
+[["CBaseProjectile::CanCollideWithTeammates"]]
+library = "server"
+vtable = "CBaseProjectile"
+method = "_ZNK15CBaseProjectile23CanCollideWithTeammatesEv"
+
+[["CBaseProjectile::CanCollideWithTeammates"]]
+# The grappling hook overrides it.
+library = "server"
+vtable = "CTFProjectile_GrapplingHook"
+method = "_ZNK27CTFProjectile_GrapplingHook23CanCollideWithTeammatesEv"
+
+[["CTeamplayRoundBasedRules::RestartTournament"]]
+library = "server"
+vtable = "CTeamplayRoundBasedRules"
+method = "_ZN24CTeamplayRoundBasedRules17RestartTournamentEv"
+
+[["CTeamplayRoundBasedRules::RestartTournament"]]
+# CTFGameRules overrides it.
+library = "server"
+vtable = "CTFGameRules"
+method = "_ZN12CTFGameRules17RestartTournamentEv"
+
+[["CTeamplayRules::SetWinningTeam"]]
+library = "server"
+vtable = "CTeamplayRules"
+method = "_ZN14CTeamplayRules14SetWinningTeamEiibbbb"
+
+[["CTeamplayRules::SetWinningTeam"]]
+# CTFGameRules overrides it.
+library = "server"
+vtable = "CTFGameRules"
+method = "_ZN12CTFGameRules14SetWinningTeamEiibbbb"
+
+[["CTFFlameThrower::DeflectEntity"]]
+library = "server"
+vtable = "CTFFlameThrower"
+method = "_ZN15CTFFlameThrower13DeflectEntityEP11CBaseEntityP9CTFPlayerR6Vector"
+
+[["CTFFlameThrower::DeflectEntity"]]
+# The method CTFFlameThrower overrides.
+library = "server"
+vtable = "CTFWeaponBase"
+method = "_ZN13CTFWeaponBase13DeflectEntityEP11CBaseEntityP9CTFPlayerR6Vector"
+
+[["CTFWeaponBase::SecondaryAttack"]]
+library = "server"
+vtable = "CTFWeaponBase"
+method = "_ZN13CTFWeaponBase15SecondaryAttackEv"
+
+[["CTFWeaponBase::SecondaryAttack"]]
+# CTFWeaponBaseGun overrides it.
+library = "server"
+vtable = "CTFWeaponBaseGun"
+method = "_ZN16CTFWeaponBaseGun15SecondaryAttackEv"
+
+[["CTFPlayer::m_flLastDamageTime"]]
+# OnTakeDamage_Alive stores gpGlobals->curtime (at 0xc) in it ...
+library = "server"
+function = "_ZN9CTFPlayer18OnTakeDamage_AliveERK15CTakeDamageInfo"
+pattern = '^movss xmm0, dword ptr \[\w+\+0xc\]\n(?:.*\n){0,2}?movss \[\w+\+(0x[0-9a-f]+)\], xmm0$'
+
+[["CTFPlayer::m_flLastDamageTime"]]
+# ... and RegenThink scales the time since the last damage, curtime minus
+# it, without a branch in between.
+library = "server"
+function = "_ZN9CTFPlayer10RegenThinkEv"
+pattern = '^subss xmm\d, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\n(?:(?!j)[^\n]*\n){0,2}?mulss '
+
+[["CBaseTrace::plane::normal"]]
+# The energy ball's Explode turns pTrace->plane.normal into angles ...
+library = "server"
+function = "_ZN24CTFProjectile_EnergyBall7ExplodeEP10CGameTraceP11CBaseEntity"
+pattern = '(?|add \w+, (0x[0-9a-f]+)|lea \w+, \[\w+\+(0x[0-9a-f]+)\])\n(?:(?!call )[^\n]*\n){0,4}?call _Z12VectorAnglesRK6VectorR6QAngle$'
+linux = {}
+
+[["CBaseTrace::plane::normal"]]
+# ... and the flare's Explode copies it into m_vecImpactNormal after setting
+# its velocity.
+library = "server"
+function = "_ZN19CTFProjectile_Flare7ExplodeEP10CGameTraceP11CBaseEntity"
+pattern = 'call _ZN11CBaseEntity14SetAbsVelocityERK6Vector\n(?:.*\n){0,3}?movss xmm0, dword ptr \[\w+\+(0x[0-9a-f]+)\]\n'
+linux = {}
+
+[["CGameMovement::player"]]
+# SetGroundEntity asks the player for its ground entity first ...
+library = "server"
+function = "_ZN13CGameMovement15SetGroundEntityEP10CGameTrace"
+pattern = '^mov eax, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\n(?:(?!call )[^\n]*\n){0,8}?(?:push eax|mov \[esp\], eax)\ncall _ZN11CBaseEntity15GetGroundEntityEv$'
+nth = 1
+linux = {}
+
+[["CGameMovement::player"]]
+# ... and GetPlayerMins reads it from this (behind the returned Vector's
+# pointer).
+library = "server"
+function = "_ZNK13CGameMovement13GetPlayerMinsEv"
+pattern = 'mov eax, \[ebp\+0xc\]\n(?:(?!mov eax,)[^\n]*\n){0,3}mov eax, \[eax\+(0x[0-9a-f]+)\]$'
+linux = {}
+
+[["CTakeDamageInfo::m_hAttacker"]]
+# ApplyOnDamageAliveModifyRules: a blast that hurt no other player and is no
+# grenade taunt (custom 0x15) reads the attacker for rocket_jump_dmg_reduction
+# ...
+library = "server"
+function = "_ZN12CTFGameRules29ApplyOnDamageAliveModifyRulesERK15CTakeDamageInfoP11CBaseEntityRNS_20DamageModifyExtras_tE"
+pattern = 'cmp dword ptr \[\w+\+0x[0-9a-f]+\], 0x15\njz [^\n]*\n(?:mov \w+, \[ebp\+0xc\]\n)?mov \w+, \[\w+\+(0x[0-9a-f]+)\]$'
+linux = {}
+
+[["CTakeDamageInfo::m_hAttacker"]]
+# ... and Init stores the inflictor's, the attacker's and the weapon's handles
+# in that order.
+library = "server"
+function = "_ZN15CTakeDamageInfo4InitEP11CBaseEntityS1_S1_RK6VectorS4_S4_fii"
+pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], eax$'
+nth = 2
+linux = {}
+
+[["CTakeDamageInfo::m_flDamage"]]
+# AdjustPlayerDamageTakenForSkillLevel copies it to m_flBaseDamage ...
+library = "server"
+function = "_ZN15CTakeDamageInfo36AdjustPlayerDamageTakenForSkillLevelEv"
+pattern = '^movss xmm0, dword ptr \[\w+\+(0x[0-9a-f]+)\]\nmovss \[\w+\+0x[0-9a-f]+\], xmm0$'
+linux = {}
+
+[["CTakeDamageInfo::m_flDamage"]]
+# ... and AdjustPlayerDamageInflictedForSkillLevel stores the adjusted damage
+# the game rules returned on the x87 stack.
+library = "server"
+function = "_ZN15CTakeDamageInfo40AdjustPlayerDamageInflictedForSkillLevelEv"
+pattern = 'fstp [^\n]*\nmovss xmm0, [^\n]*\nmovss \[\w+\+(0x[0-9a-f]+)\], xmm0$'
+linux = {}
+
+[["CTakeDamageInfo::m_bitsDamageType"]]
+# ApplyOnDamageAliveModifyRules tests it for DMG_BLAST (0x40) ...
+library = "server"
+function = "_ZN12CTFGameRules29ApplyOnDamageAliveModifyRulesERK15CTakeDamageInfoP11CBaseEntityRNS_20DamageModifyExtras_tE"
+pattern = '^test byte ptr \[\w+\+(0x[0-9a-f]+)\], 0x40$'
+linux = {}
+
+[["CTakeDamageInfo::m_bitsDamageType"]]
+# ... and Init stores it right before m_iDamageCustom, the next argument:
+# with it in one movq, or before reading that argument.
+library = "server"
+function = "_ZN15CTakeDamageInfo4InitEP11CBaseEntityS1_S1_RK6VectorS4_S4_fii"
+pattern = '(?|^movq \[\w+\+(0x[0-9a-f]+)\], xmm\d$|^mov \[\w+\+(0x[0-9a-f]+)\], eax\nmov eax, \[ebp\+0x2c\]$)'
+linux = {}
+
+[["CTakeDamageInfo::m_iDamagedOtherPlayers"]]
+# ApplyOnDamageAliveModifyRules checks that the blast hurt no other player
+# before the grenade taunt check ...
+library = "server"
+function = "_ZN12CTFGameRules29ApplyOnDamageAliveModifyRulesERK15CTakeDamageInfoP11CBaseEntityRNS_20DamageModifyExtras_tE"
+pattern = 'mov \w+, \[\w+\+(0x[0-9a-f]+)\]\ntest \w+, \w+\njnz [^\n]*\n(?:mov \w+, \[ebp\+0xc\]\n)?cmp dword ptr \[\w+\+0x[0-9a-f]+\], 0x15$'
+linux = {}
+
+[["CTakeDamageInfo::m_iDamagedOtherPlayers"]]
+# ... and RadiusDamage sets it right after copying the damage to the base
+# damage.
+library = "server"
+function = "_ZN12CTFGameRules12RadiusDamageER19CTFRadiusDamageInfo"
+pattern = 'movss xmm\d, dword ptr \[\w+\+0x[0-9a-f]+\]\nmovss \[\w+\+0x[0-9a-f]+\], xmm\d\nmov \w+, \[\w+\]\nmov \[\w+\+(0x[0-9a-f]+)\], \w+$'
+linux = {}
