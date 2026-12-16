@@ -37,8 +37,8 @@ static MRESReturn Detour_PassServerEntityFilter(Handle ret, Handle params) {
         return MRES_Ignored;
     }
 
-    bool touch_is_player = touch_ent > 0 && touch_ent <= MaxClients && IsPlayerAlive(touch_ent);
-    bool pass_is_player  = pass_ent > 0 && pass_ent <= MaxClients && IsPlayerAlive(pass_ent);
+    bool touch_is_player = touch_ent > 0 && touch_ent <= MaxClients && IsClientInGame(touch_ent) && IsPlayerAlive(touch_ent);
+    bool pass_is_player  = pass_ent > 0 && pass_ent <= MaxClients && IsClientInGame(pass_ent) && IsPlayerAlive(pass_ent);
 
     if (touch_is_player && pass_is_player) {
         return MRES_Ignored;
